@@ -1,0 +1,92 @@
+import { Component } from '@angular/core';
+import { ReactiveFormsModule, FormGroup, FormControl, FormBuilder, Validators, FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Userservice } from 'src/app/core/services/userservice';
+import Swal from 'sweetalert2';
+import { AiService } from '../../../../core/services/ai.service';
+
+@Component({
+  selector: 'app-ajoutemployers',
+  standalone: true, // Assurez-vous que c'est bien un composant standalone
+  imports: [ReactiveFormsModule, FormsModule],
+  templateUrl: './ajoutemployers.html',
+  styleUrl: './ajoutemployers.css',
+})
+export class Ajoutemployers {
+  userForm: FormGroup;
+  image: any;
+  tags: any = [];
+  singleTag = '';
+  
+  // Variables pour l'IA
+  suggestion: string = '';
+  isLoading: boolean = false;
+
+  // UN SEUL CONSTRUCTEUR ICI
+  constructor(
+    private fb: FormBuilder, 
+    private _user: Userservice, 
+    private _router: Router,
+    private aiService: AiService // Injecté ici avec les autres
+  ) {
+    let controls = {
+      fullname: new FormControl('', [Validators.required]),
+      email: new FormControl('', [Validators.required, Validators.email]),
+      password: new FormControl('', [Validators.required, Validators.minLength(6)]),
+      tel: new FormControl('', [Validators.required, Validators.pattern('^[0-9]+$')]),
+    }
+    this.userForm = this.fb.group(controls);
+  }
+
+  createTag() {
+    this.tags.push(this.singleTag);
+    this.singleTag = '';
+  }
+
+  selectImage(e: any) {
+    this.image = e.target.files[0];
+  }
+
+  create() {
+    let fd = new FormData();
+    fd.append('fullname', this.userForm.value.fullname);
+    fd.append('email', this.userForm.value.email);
+    fd.append('tel', this.userForm.value.tel);
+    fd.append('password', this.userForm.value.password);
+    fd.append('tags', JSON.stringify(this.tags));
+    fd.append('image', this.image);
+
+    this._user.create(fd).subscribe({
+      next: (res) => {
+        Swal.fire({
+          position: 'top-end',
+          icon: 'success',
+          title: 'Your user has been saved',
+          showConfirmButton: false,
+          timer: 1500
+        });
+        this._router.navigate(['/dashboard/employers/list']);
+      }
+    });
+  }
+
+  // Méthode de suggestion AI
+  getAiSuggestion() {
+    const taskData = {
+      title: "Développement API",
+      requiredSkill: "Node.js"
+    };
+
+    this.isLoading = true;
+    this.aiService.suggestEmployee(taskData).subscribe({
+      next: (res: any) => {
+        this.suggestion = res.suggestion; 
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error("Erreur lors de la suggestion AI:", err);
+        this.isLoading = false;
+      }
+    });
+  }
+}
